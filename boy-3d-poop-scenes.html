@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D Q版小男孩 - 拉屎动画 (三场景)</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        background: #1a1a2e;
+        display: flex; flex-direction: column;
+        justify-content: center; align-items: center;
+        min-height: 100vh; font-family: 'Arial', 'Microsoft YaHei', sans-serif;
+        overflow: hidden; user-select: none;
+    }
+    #canvas-container {
+        width: 100vw; height: calc(100vh - 70px);
+        position: relative; overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #speech-bubble {
+        position: absolute;
+        top: 8%; left: 50%;
+        transform: translateX(-50%);
+        background: rgba(255,255,255,0.92);
+        color: #5a4a3a;
+        font-size: clamp(14px, 2.8vw, 22px);
+        font-weight: bold; padding: 8px 24px;
+        border-radius: 30px; white-space: nowrap;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+        border: 2px solid rgba(255,255,255,0.5);
+        z-index: 10; pointer-events: none;
+        transition: opacity 0.3s ease;
+        backdrop-filter: blur(4px);
+    }
+    #scene-controls {
+        position: fixed; bottom: 0; left: 0; right: 0;
+        height: 68px; display: flex; justify-content: center;
+        align-items: center; gap: 16px;
+        background: rgba(26,26,46,0.95);
+        backdrop-filter: blur(12px);
+        border-top: 1px solid rgba(255,255,255,0.08);
+        z-index: 100; padding: 0 16px;
+    }
+    .scene-btn {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 22px;
+        border: 2px solid rgba(255,255,255,0.15);
+        border-radius: 30px;
+        background: rgba(255,255,255,0.05);
+        color: rgba(255,255,255,0.6);
+        font-size: clamp(13px, 2vw, 16px);
+        font-weight: 600; cursor: pointer;
+        transition: all 0.25s ease; white-space: nowrap;
+        font-family: inherit;
+    }
+    .scene-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .scene-btn.active {
+        background: rgba(255,255,255,0.15); color: #fff;
+        border-color: rgba(255,255,255,0.4);
+    }
+    .scene-btn .icon { font-size: 1.3em; }
+    #replay-btn {
+        position: absolute; bottom: 14px; right: 16px;
+        width: 44px; height: 44px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,0.2);
+        background: rgba(255,255,255,0.08);
+        color: rgba(255,255,255,0.7);
+        font-size: 20px; cursor: pointer; z-index: 10;
+        display: flex; align-items: center; justify-content: center;
+        transition: all 0.25s ease; backdrop-filter: blur(4px);
+    }
+    #replay-btn:hover { background: rgba(255,255,255,0.18); color: #fff; }
+    @media (max-width: 480px) {
+        #speech-bubble { font-size: 13px; padding: 6px 16px; top: 6%; }
+        .scene-btn { padding: 8px 14px; font-size: 12px; gap: 4px; }
+        #scene-controls { gap: 8px; height: 60px; }
+        #replay-btn { width: 38px; height: 38px; font-size: 16px; bottom: 12px; right: 12px; }
+    }
+</style>
+</head>
+<body>
+<div id="canvas-container">
+    <div id="speech-bubble">🤔 嗯… 感觉来了…</div>
+    <button id="replay-btn" title="重播">🔄</button>
+</div>
+<div id="scene-controls">
+    <button class="scene-btn active" data-scene="toilet"><span class="icon">🚽</span> 马桶</button>
+    <button class="scene-btn" data-scene="outdoor"><span class="icon">🌿</span> 草地</button>
+    <button class="scene-btn" data-scene="bedroom"><span class="icon">🛏️</span> 床上</button>
+</div>
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const container = document.getElementById('canvas-container');
+const bubble = document.getElementById('speech-bubble');
+const replayBtn = document.getElementById('replay-btn');
+const sceneBtns = document.querySelectorAll('.scene-btn');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.prepend(renderer.domElement);
+function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+}
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+camera.position.set(3.2, 2.8, 4.8);
+const scene = new THREE.Scene();
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.75, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 2.5;
+controls.maxDistance = 10;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.update();
+const ambient = new THREE.AmbientLight(0xffffff, 0.45);
+scene.add(ambient);
+const mainLight = new THREE.DirectionalLight(0xffeedd, 1.6);
+mainLight.position.set(5, 10, 6);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.set(1024, 1024);
+mainLight.shadow.camera.near = 0.1; mainLight.shadow.camera.far = 20;
+mainLight.shadow.camera.left = -5; mainLight.shadow.camera.right = 5;
+mainLight.shadow.camera.top = 5; mainLight.shadow.camera.bottom = -5;
+scene.add(mainLight);
+const fillLight = new THREE.DirectionalLight(0xccddff, 0.5);
+fillLight.position.set(-4, 3, 5);
+scene.add(fillLight);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.25);
+rimLight.position.set(0, -2, -6);
+scene.add(rimLight);
+const character = new THREE.Group();
+scene.add(character);
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdab9, roughness: 0.5, metalness: 0 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.8, metalness: 0 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0x87CEEB, roughness: 0.6, metalness: 0.05 });
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x4a6fa5, roughness: 0.7, metalness: 0 });
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0 });
+const mouthMat = new THREE.MeshStandardMaterial({ color: 0xcc5555, roughness: 0.3, metalness: 0 });
+const blushMat = new THREE.MeshStandardMaterial({ color: 0xffaaaa, roughness: 0.5, metalness: 0, transparent: true, opacity: 0.45 });
+const poopMat = new THREE.MeshStandardMaterial({ color: 0x6B4226, roughness: 0.9, metalness: 0 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7, metalness: 0 });
+const torso = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 24), shirtMat);
+torso.position.y = 0.55; torso.scale.set(1, 0.8, 0.85); torso.castShadow = true;
+character.add(torso);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 32), skinMat);
+head.position.y = 1.05; head.scale.set(1, 0.92, 0.88); head.castShadow = true;
+character.add(head);
+const hairGroup = new THREE.Group();
+(function(){
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 24), hairMat);
+    t.position.set(0, 1.36, 0); t.scale.set(1.02, 0.35, 0.95); hairGroup.add(t);
+    for (let s=-1;s<=1;s+=2){const m=new THREE.Mesh(new THREE.SphereGeometry(0.2,16,16),hairMat);m.position.set(s*0.32,1.28,0.05);m.scale.set(0.5,0.55,0.5);hairGroup.add(m);}
+    for(let i=0;i<4;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,12),hairMat);b.position.set(-0.18+i*0.12,1.22,0.35);b.scale.set(0.9,0.4,0.5);hairGroup.add(b);}
+    const bk = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), hairMat);
+    bk.position.set(0, 1.2, -0.35); bk.scale.set(0.9, 0.6, 0.3); hairGroup.add(bk);
+})();
+character.add(hairGroup);
+const eyeGroup = new THREE.Group();
+(function(){
+    for(let s=-1;s<=1;s+=2){
+        const ew=new THREE.Mesh(new THREE.SphereGeometry(0.16,20,20),whiteMat);ew.position.set(s*0.16,1.08,0.38);ew.scale.set(1,1.1,0.4);eyeGroup.add(ew);
+        const p=new THREE.Mesh(new THREE.SphereGeometry(0.11,16,16),blackMat);p.position.set(s*0.16,1.06,0.44);p.scale.set(0.85,0.95,0.4);eyeGroup.add(p);
+        const hl=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,8),whiteMat);hl.position.set(s*0.16+s*0.05,1.10,0.46);eyeGroup.add(hl);
+        const hl2=new THREE.Mesh(new THREE.SphereGeometry(0.02,6,6),whiteMat);hl2.position.set(s*0.16-s*0.03,1.04,0.46);eyeGroup.add(hl2);
+    }
+})();
+character.add(eyeGroup);
+(function(){
+    const bm=new THREE.MeshStandardMaterial({color:0x1a1a2e,roughness:0.8});
+    for(let s=-1;s<=1;s+=2){const b=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.025,0.04),bm);b.position.set(s*0.16,1.18,0.4);b.rotation.z=s*0.1;character.add(b);}
+})();
+const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), mouthMat);
+mouth.position.set(0, 0.98, 0.42); mouth.scale.set(1.2, 0.6, 0.4);
+character.add(mouth);
+for(let s=-1;s<=1;s+=2){const b=new THREE.Mesh(new THREE.SphereGeometry(0.08,10,10),blushMat);b.position.set(s*0.32,0.98,0.38);b.scale.set(1,0.5,0.3);character.add(b);}
+const arms={l:null,r:null,lh:null,rh:null};
+function buildArms(sf){
+    if(arms.l){character.remove(arms.l);character.remove(arms.lh);character.remove(arms.r);character.remove(arms.rh);}
+    const ay=0.55-sf*0.12,az=sf>0.4?-0.1:0.12,aa=sf>0.4?0.5:-0.2;
+    const la=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.3,8),skinMat);la.position.set(-0.5,ay,az);la.rotation.z=0.3+aa*0.6;la.rotation.x=-0.2-sf*0.3;la.castShadow=true;character.add(la);arms.l=la;
+    const lh=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),skinMat);lh.position.set(-0.6,ay-0.12,az-0.08);character.add(lh);arms.lh=lh;
+    const ra=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.3,8),skinMat);ra.position.set(0.5,ay,az);ra.rotation.z=-0.3-aa*0.6;ra.rotation.x=-0.2-sf*0.3;ra.castShadow=true;character.add(ra);arms.r=ra;
+    const rh=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),skinMat);rh.position.set(0.6,ay-0.12,az-0.08);character.add(rh);arms.rh=rh;
+}
+const legs={l:null,r:null,lf:null,rf:null};
+function buildLegs(sf){
+    if(legs.l){character.remove(legs.l);character.remove(legs.lf);character.remove(legs.r);character.remove(legs.rf);}
+    const ly=0.15-sf*0.1,sp=0.15+sf*0.1,ll=0.22-sf*0.06;
+    const llL=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,ll,8),pantsMat);llL.position.set(-sp,ly,0.05);llL.rotation.x=sf*0.4;llL.castShadow=true;character.add(llL);legs.l=llL;
+    const lf=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8),shoeMat);lf.position.set(-sp-0.02,ly-ll/2-0.02,0.1);lf.scale.set(1.4,0.5,1.2);character.add(lf);legs.lf=lf;
+    const rlL=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,ll,8),pantsMat);rlL.position.set(sp,ly,0.05);rlL.rotation.x=sf*0.4;rlL.castShadow=true;character.add(rlL);legs.r=rlL;
+    const rf=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8),shoeMat);rf.position.set(sp+0.02,ly-ll/2-0.02,0.1);rf.scale.set(1.4,0.5,1.2);character.add(rf);legs.rf=rf;
+}
+buildArms(0); buildLegs(0);
+const poops = [], hearts = [];
+function createPoop(x,y,z,sc){
+    const g=new THREE.Group();
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(0.07*sc,0.11*sc,0.12*sc,8),poopMat);b.rotation.x=Math.PI/5;b.position.y=0.02;g.add(b);
+    const s=new THREE.Mesh(new THREE.SphereGeometry(0.055*sc,8,8),poopMat);s.position.set(0,0.08*sc,-0.04*sc);s.scale.set(1,0.6,0.8);g.add(s);
+    g.position.set(x,y,z);g.rotation.set((Math.random()-0.5)*0.4,Math.random()*Math.PI*2,(Math.random()-0.5)*0.4);
+    return g;
+}
+function spawnHeart(){
+    const h=new THREE.Mesh(new THREE.SphereGeometry(0.04,6,6),new THREE.MeshStandardMaterial({color:0xff6b81,roughness:0.3}));
+    h.scale.set(1.2,0.8,0.5);h.position.set((Math.random()-0.5)*0.8,1.0+Math.random()*0.2,-0.1+Math.random()*0.3);
+    scene.add(h);hearts.push({mesh:h,birth:performance.now()/1000,vy:0.3+Math.random()*0.25,vx:(Math.random()-0.5)*0.3,vz:(Math.random()-0.5)*0.1});
+}
+let sceneObjs=[],curScene='toilet';
+function clearSceneObjs(){for(const o of sceneObjs)scene.remove(o);sceneObjs=[];}
+function buildToilet(){
+    const wm=new THREE.MeshStandardMaterial({color:0xe8e0d8,roughness:0.9}),tm=new THREE.MeshStandardMaterial({color:0xd4c8b8,roughness:0.85}),fm=new THREE.MeshStandardMaterial({color:0xf0ece6,roughness:0.95});
+    const w=new THREE.Mesh(new THREE.PlaneGeometry(8,5),wm);w.position.set(0,2.5,-2.5);scene.add(w);sceneObjs.push(w);
+    for(let r=0;r<4;r++)for(let c=-3;c<=3;c++){const t=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),tm);t.position.set(c*1.15,0.55+r*1.15,-2.48);scene.add(t);sceneObjs.push(t);}
+    const fl=new THREE.Mesh(new THREE.PlaneGeometry(8,8),fm);fl.rotation.x=-Math.PI/2;fl.position.y=-0.01;fl.receiveShadow=true;scene.add(fl);sceneObjs.push(fl);
+    const bm=new THREE.MeshStandardMaterial({color:0xf8f4f0,roughness:0.6,metalness:0.1});
+    const tg=new THREE.Group();
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.35,0.4,16),bm);b.position.set(0.7,0.2,-0.8);b.scale.set(1,1,1.3);tg.add(b);
+    const bt=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.04,8,20),bm);bt.position.set(0.7,0.42,-0.8);bt.scale.set(1,1,1.3);bt.rotation.x=Math.PI/2;tg.add(bt);
+    const tkm=new THREE.MeshStandardMaterial({color:0xf8f4f0,roughness:0.6,metalness:0.1});
+    const tk=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.5,0.3),tkm);tk.position.set(0.7,0.45,-1.15);tg.add(tk);
+    const ld=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.08,0.35),tkm);ld.position.set(0.7,0.7,-1.15);tg.add(ld);
+    const sm=new THREE.MeshStandardMaterial({color:0x333333,roughness:0.7});
+    const st=new THREE.Mesh(new THREE.TorusGeometry(0.25,0.025,8,20),sm);st.position.set(0.7,0.43,-0.8);st.scale.set(1,1,1.2);st.rotation.x=Math.PI/2;tg.add(st);
+    tg.position.set(-0.5,0,0.3);scene.add(tg);sceneObjs.push(tg);
+}
+function buildOutdoor(){
+    const skm=new THREE.MeshStandardMaterial({color:0x87CEEB});const sky=new THREE.Mesh(new THREE.SphereGeometry(12,16,16),skm);sky.scale.set(1,0.4,1);sky.position.y=2;scene.add(sky);sceneObjs.push(sky);
+    const gm=new THREE.MeshStandardMaterial({color:0x7CBA7B,roughness:0.95});const g=new THREE.Mesh(new THREE.CircleGeometry(5,24),gm);g.rotation.x=-Math.PI/2;g.position.y=-0.01;g.receiveShadow=true;scene.add(g);sceneObjs.push(g);
+    const trm=new THREE.MeshStandardMaterial({color:0x8B7355,roughness:0.9}),lm=new THREE.MeshStandardMaterial({color:0x5a9e5a,roughness:0.85});
+    for(let t=-1;t<=1;t+=2){const gt=new THREE.Group();const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.5,6),trm);tr.position.y=0.25;gt.add(tr);for(let j=0;j<4;j++){const l=new THREE.Mesh(new THREE.SphereGeometry(0.3,8,8),lm);l.position.set(j%2===0?-0.1:0.1,0.55+j*0.1,j<2?0.05:-0.05);l.scale.set(0.8,0.5,0.8);gt.add(l);}gt.position.set(t*2.2,0,1.2);scene.add(gt);sceneObjs.push(gt);}
+    const fm=new THREE.MeshStandardMaterial({color:0xff6b6b,roughness:0.6});
+    for(let i=0;i<5;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(0.04,6,6),fm);f.position.set(-1.5+i*0.7,0,1.8);f.scale.set(1,0.5,1);scene.add(f);sceneObjs.push(f);}
+}
+function buildBedroom(){
+    const wm=new THREE.MeshStandardMaterial({color:0xf5e6d0,roughness:0.9});const w=new THREE.Mesh(new THREE.PlaneGeometry(8,5),wm);w.position.set(0,2.5,-2.5);scene.add(w);sceneObjs.push(w);
+    const fm=new THREE.MeshStandardMaterial({color:0xd4a574,roughness:0.95});const fl=new THREE.Mesh(new THREE.PlaneGeometry(8,8),fm);fl.rotation.x=-Math.PI/2;fl.position.y=-0.01;fl.receiveShadow=true;scene.add(fl);sceneObjs.push(fl);
+    const bg=new THREE.Group();const bm=new THREE.MeshStandardMaterial({color:0x8B6B4A,roughness:0.8});const ba=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.3,1.2),bm);ba.position.set(0,0.15,0.3);bg.add(ba);
+    const mm=new THREE.MeshStandardMaterial({color:0xf0ece6,roughness:0.85});const ma=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.15,1.1),mm);ma.position.set(0,0.38,0.3);bg.add(ma);
+    const sm=new THREE.MeshStandardMaterial({color:0xfaf0e6,roughness:0.9});const sh=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.05,1.1),sm);sh.position.set(0,0.46,0.3);bg.add(sh);
+    const pm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9});const p=new THREE.Mesh(new THREE.SphereGeometry(0.25,12,12),pm);p.position.set(-0.5,0.55,0.6);p.scale.set(1.5,0.4,0.8);bg.add(p);
+    const blm=new THREE.MeshStandardMaterial({color:0x6BA3C7,roughness:0.85});const bl=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.08,1.0),blm);bl.position.set(0.4,0.52,0.3);bl.rotation.z=0.05;bg.add(bl);
+    bg.position.set(0,0,0);scene.add(bg);sceneObjs.push(bg);
+}
+function switchScene(name){
+    clearSceneObjs();curScene=name;
+    character.position.set(0,0,0);
+    for(const p of poops){scene.remove(p.mesh);}poops.length=0;
+    for(const h of hearts){scene.remove(h.mesh);}hearts.length=0;
+    if(name==='toilet')buildToilet();else if(name==='outdoor')buildOutdoor();else buildBedroom();
+    resetAnim();
+}
+let time=0,poopCount=0,nextPoopTime=0,animRunning=false;
+const TD=6;
+function ease(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
+function resetAnim(){
+    time=0;poopCount=0;nextPoopTime=0;animRunning=true;
+    for(const p of poops){scene.remove(p.mesh);}poops.length=0;
+    for(const h of hearts){scene.remove(h.mesh);}hearts.length=0;
+    character.rotation.set(0,0,0);character.position.set(0,0,0);
+    torso.position.y=0.55;head.position.y=1.05;head.position.z=0;
+    mouth.position.set(0,0.98,0.42);
+    buildArms(0);buildLegs(0);
+    bubble.textContent='🤔 嗯… 感觉来了…';bubble.style.opacity='1';
+}
+const clock=new THREE.Clock();
+function animate(){
+    requestAnimationFrame(animate);
+    const dt=clock.getDelta();if(animRunning)time+=dt;
+    const t=Math.min(time/TD,1);
+    let sf=0,sa=0,bb=0;
+    if(t<0.2){const pt=t/0.2;character.rotation.y=Math.sin(pt*Math.PI*3)*0.04;bubble.textContent='🤔 嗯… 感觉来了…';bubble.style.opacity='1';}
+    else if(t<0.35){const pt=(t-0.2)/0.15;sf=ease(pt);bb=Math.sin(pt*Math.PI)*0.04;bubble.textContent='💪 努力中… 💩';}
+    else if(t<0.6){const pt=(t-0.35)/0.25;sf=1;sa=Math.sin(pt*Math.PI*12)*0.025*(1-pt*0.3);bubble.textContent='💪 努力中… 💩';
+        if(poopCount<3&&t>nextPoopTime){const poop=createPoop(0,0.15+poopCount*0.05,0,0.7+Math.random()*0.4);scene.add(poop);poops.push({mesh:poop,spawnTime:time});poopCount++;nextPoopTime=t+0.13;if(poopCount===3){setTimeout(()=>spawnHeart(),100);setTimeout(()=>spawnHeart(),300);setTimeout(()=>spawnHeart(),500);}}
+    }else if(t<0.8){const pt=(t-0.6)/0.2;sf=1-ease(pt)*0.5;bubble.textContent='😊 舒服了！';}
+    else{const pt=Math.min((t-0.8)/0.2,1);sf=1-ease(pt);bb=Math.sin(pt*Math.PI*5)*0.03*(1-pt*0.3);character.rotation.y=Math.sin(pt*Math.PI*5)*0.06*(1-pt*0.3);bubble.textContent='😊 舒服了！';}
+    if(t>=1&&animRunning){animRunning=false;bubble.style.opacity='0.6';}
+    torso.position.y=0.55-sf*0.12+bb;head.position.y=1.05-sf*0.1+bb;head.position.z=sf*0.08;character.position.x=sa;
+    buildArms(sf);buildLegs(sf);
+    for(const p of poops){const a=time-p.spawnTime;if(a<0.6){p.mesh.position.y=0.12-a*0.35;p.mesh.rotation.x+=dt*2;p.mesh.rotation.z+=dt*1.5;}}
+    for(let i=hearts.length-1;i>=0;i--){const h=hearts[i];const a=performance.now()/1000-h.birth;if(a>2.5){scene.remove(h.mesh);hearts.splice(i,1);continue;}h.mesh.position.y+=h.vy*dt;h.mesh.position.x+=(h.vx||0)*dt;h.mesh.position.z+=(h.vz||0)*dt;const s=1+a*0.4;h.mesh.scale.set(s,s*0.7,s*0.5);h.mesh.material.transparent=true;h.mesh.material.opacity=Math.max(0,1-a/2.5);}
+    controls.update();renderer.render(scene,camera);
+}
+switchScene('toilet');resize();animate();
+window.addEventListener('resize',resize);
+replayBtn.addEventListener('click',()=>resetAnim());
+sceneBtns.forEach(btn=>{btn.addEventListener('click',()=>{sceneBtns.forEach(b=>b.classList.remove('active'));btn.classList.add('active');switchScene(btn.dataset.scene);});});
+</script>
+</body>
+</html>
